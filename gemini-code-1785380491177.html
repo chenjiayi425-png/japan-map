@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🗾 我的日本足迹地图 | Japan Footprint Map</title>
+  <style>
+    :root {
+      --primary: #e84393;
+      --primary-light: #fd79a8;
+      --accent: #0984e3;
+      --bg-main: #f8f9fa;
+      --card-bg: #ffffff;
+      --text-main: #2d3436;
+      --text-muted: #636e72;
+      --border-color: #dfe6e9;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 顶部与进度条 */
+    header {
+      background: var(--card-bg);
+      border-bottom: 1px solid var(--border-color);
+      padding: 20px 30px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+    }
+
+    .header-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    .logo-area h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-section {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      min-width: 260px;
+    }
+
+    .progress-text {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .progress-bar-bg {
+      flex-grow: 1;
+      height: 10px;
+      background: #e9ecef;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 13%;
+      background: linear-gradient(90deg, var(--primary-light), var(--primary));
+      border-radius: 20px;
+      transition: width 0.6s ease;
+    }
+
+    /* 视图与控制栏 */
+    .controls-bar {
+      max-width: 1200px;
+      margin: 20px auto 0;
+      padding: 0 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+      width: 100%;
+    }
+
+    .tab-group {
+      display: flex;
+      background: #e9ecef;
+      padding: 4px;
+      border-radius: 8px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 18px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--card-bg);
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+
+    .filter-tags {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 5px;
+    }
+
+    .filter-chip {
+      border: 1px solid var(--border-color);
+      background: var(--card-bg);
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .filter-chip:hover, .filter-chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* 内容容器 */
+    main {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 0 20px;
+      flex-grow: 1;
+      width: 100%;
+    }
+
+    .view-panel {
+      display: none;
+    }
+
+    .view-panel.active {
+      display: block;
+    }
+
+    /* 地图容器 */
+    .map-container {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    .map-legend {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 20px;
+      font-size: 0.85rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-color {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+    }
+
+    .legend-visited { background: var(--primary); }
+    .legend-unvisited { background: #dfe6e9; }
+
+    /* SVG 地图样式 */
+    svg.japan-map {
+      width: 100%;
+      max-width: 750px;
+      height: auto;
+      filter: drop-shadow(0 4px 12px rgba(0,0,0,0.05));
+    }
+
+    .map-region {
+      fill: #dfe6e9;
+      stroke: #ffffff;
+      stroke-width: 1.5;
+      cursor: pointer;
+      transition: fill 0.25s ease;
+    }
+
+    .map-region:hover {
+      fill: #fab1a0;
+      opacity: 0.9;
+    }
+
+    .map-region.visited {
+      fill: var(--primary);
+    }
+
+    .map-region.visited:hover {
+      fill: #ff7675;
+    }
+
+    /* Tooltip 提示框 */
+    .tooltip {
+      position: absolute;
+      background: rgba(45, 52, 54, 0.9);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      pointer-events: none;
+      display: none;
+      z-index: 10;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    }
+
+    /* 相册卡片网格 */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    .photo-card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .photo-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 15px 35px rgba(0,0,0,0.12);
+    }
+
+    .card-img-wrapper {
+      width: 100%;
+      height: 200px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .card-img-wrapper img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.4s ease;
+    }
+
+    .photo-card:hover .card-img-wrapper img {
+      transform: scale(1.05);
+    }
+
+    .badge-tag {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .card-content {
+      padding: 16px;
+    }
+
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .card-date {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .card-desc {
+      font-size: 0.85rem;
+      color: #4a4a4a;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* 照片详情 Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(5px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+      padding: 20px;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-card {
+      background: var(--card-bg);
+      width: 100%;
+      max-width: 650px;
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.25);
+      position: relative;
+      transform: scale(0.9);
+      transition: transform 0.3s ease;
+    }
+
+    .modal-overlay.active .modal-card {
+      transform: scale(1);
+    }
+
+    .modal-close-btn {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      background: rgba(0,0,0,0.5);
+      color: #fff;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 1.2rem;
+      cursor: pointer;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close-btn:hover { background: rgba(0,0,0,0.8); }
+
+    .modal-image {
+      width: 100%;
+      max-height: 360px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .modal-body { padding: 24px; }
+
+    .modal-header-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .modal-region-badge {
+      background: var(--primary-light);
+      color: #fff;
+      padding: 3px 12px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .modal-date { font-size: 0.85rem; color: var(--text-muted); }
+    .modal-title { font-size: 1.4rem; font-weight: 700; margin-bottom: 12px; }
+    .modal-text { font-size: 0.95rem; color: #4a4a4a; line-height: 1.7; }
+
+    footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border-color);
+      margin-top: 40px;
+      background: var(--card-bg);
+    }
+
+    @media (max-width: 600px) {
+      .header-container { flex-direction: column; align-items: flex-start; }
+      .controls-bar { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-container">
+      <div class="logo-area">
+        <h1>🗾 我的日本足迹地图</h1>
+      </div>
+      <div class="progress-section">
+        <span class="progress-text" id="progressText">解锁进度: 6/47 都道府县 (13%)</span>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressBar" style="width: 13%;"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="controls-bar">
+    <div class="tab-group">
+      <button class="tab-btn active" onclick="switchView('map')">🗺️ 地图视图</button>
+      <button class="tab-btn" onclick="switchView('gallery')">🖼️ 相册视图</button>
+    </div>
+    <div class="filter-tags">
+      <button class="filter-chip active" onclick="filterRegion('all')">全部地区</button>
+      <button class="filter-chip" onclick="filterRegion('hokkaido')">北海道</button>
+      <button class="filter-chip" onclick="filterRegion('kanto')">关东</button>
+      <button class="filter-chip" onclick="filterRegion('chubu')">中部</button>
+      <button class="filter-chip" onclick="filterRegion('kansai')">关西</button>
+      <button class="filter-chip" onclick="filterRegion('kyushu')">九州/冲绳</button>
+    </div>
+  </div>
+
+  <main>
+    <!-- 地图视图面板 -->
+    <div id="mapView" class="view-panel active">
+      <div class="map-container">
+        <div class="map-legend">
+          <div class="legend-item"><div class="legend-color legend-visited"></div> 去过/打卡 (6)</div>
+          <div class="legend-item"><div class="legend-color legend-unvisited"></div> 尚未前往</div>
+        </div>
+
+        <svg class="japan-map" viewBox="0 0 700 700">
+          <path id="hokkaido" data-region="hokkaido" class="map-region visited" d="M480,40 L600,30 L640,110 L560,160 L450,130 L430,70 Z" title="北海道" />
+          <path id="aomori" data-region="tohoku" class="map-region" d="M450,135 L550,165 L520,240 L430,220 Z" title="东北地方" />
+          <path id="tokyo" data-region="tokyo" class="map-region visited" d="M430,225 L510,245 L480,310 L410,290 Z" title="東京都 / 关东地方" />
+          <path id="shizuoka" data-region="shizuoka" class="map-region visited" d="M360,240 L425,230 L405,310 L340,300 Z" title="静冈县 / 中部地方" />
+          <path id="kansai" data-region="kansai" class="map-region visited" d="M280,260 L355,245 L335,330 L260,320 Z" title="关西地方 (大阪/京都)" />
+          <path id="chugoku" data-region="chugoku" class="map-region" d="M190,270 L275,265 L255,325 L175,315 Z" title="中国地方" />
+          <path id="shikoku" data-region="shikoku" class="map-region" d="M200,340 L280,335 L270,385 L190,380 Z" title="四国地方" />
+          <path id="kyushu" data-region="kyushu" class="map-region" d="M100,330 L170,320 L160,440 L80,410 Z" title="九州地方" />
+          <path id="okinawa" data-region="okinawa" class="map-region visited" d="M40,500 L90,490 L80,530 L30,540 Z" title="冲绳县" />
+        </svg>
+
+        <div id="tooltip" class="tooltip"></div>
+      </div>
+    </div>
+
+    <!-- 相册网格视图面板 -->
+    <div id="galleryView" class="view-panel">
+      <div class="gallery-grid" id="galleryGrid"></div>
+    </div>
+  </main>
+
+  <!-- 照片弹窗 Modal -->
+  <div class="modal-overlay" id="photoModal">
+    <div class="modal-card">
+      <button class="modal-close-btn" onclick="closeModal()">×</button>
+      <img id="modalImg" class="modal-image" src="" alt="打卡照片">
+      <div class="modal-body">
+        <div class="modal-header-meta">
+          <span class="modal-region-badge" id="modalBadge">地区</span>
+          <span class="modal-date" id="modalDate">日期</span>
+        </div>
+        <h2 class="modal-title" id="modalTitle">标题</h2>
+        <p class="modal-text" id="modalDesc">游记描述内容...</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>© 我的日本旅行足迹 | 记录每一次美好的相遇 🌸</p>
+  </footer>
+
+  <script>
+    // 照片与游记数据集（替换为你自己的图片链接和文字）
+    const travelMemories = [
+      {
+        id: 'tokyo',
+        regionGroup: 'kanto',
+        regionName: '東京都',
+        title: '浅草寺与东京晴空塔',
+        date: '2023-10-15',
+        image: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=800&q=80',
+        desc: '秋高气爽的东京之旅！在浅草寺求了一支大吉签，晚上在雷门附近吃到了美味的拉面，远眺晴空塔夜景非常震撼。'
+      },
+      {
+        id: 'kansai',
+        regionGroup: 'kansai',
+        regionName: '大阪府',
+        title: '道顿堀与繁华夜景',
+        date: '2023-10-18',
+        image: 'https://images.unsplash.com/photo-1590559899731-a382839e5549?auto=format&fit=crop&w=800&q=80',
+        desc: '美食之都大阪！打卡了格力高跑步人招牌，吃了正宗的章鱼烧和串炸，夜市的人潮让人感受到了关西的热情。'
+      },
+      {
+        id: 'kansai_kyoto',
+        regionGroup: 'kansai',
+        regionName: '京都府',
+        title: '伏见稻荷大社千本鸟居',
+        date: '2023-10-20',
+        image: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=800&q=80',
+        desc: '清晨早早来到伏见稻荷大社，避开了人群。朱红色的千本鸟居在阳光穿透树林时极具神秘感，漫步古都仿佛穿越时空。'
+      },
+      {
+        id: 'shizuoka',
+        regionGroup: 'chubu',
+        regionName: '静冈县',
+        title: '河口湖与富士山绝景',
+        date: '2024-02-12',
+        image: 'https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=800&q=80',
+        desc: '冬日的富士山顶积雪最为标准完整。天气非常给力，看到了清晰无云的逆富士倒影，泡着温泉看山景太治愈了！'
+      },
+      {
+        id: 'hokkaido',
+        regionGroup: 'hokkaido',
+        regionName: '北海道',
+        title: '小樽运河雪景',
+        date: '2024-01-05',
+        image: 'https://images.unsplash.com/photo-1542051841857-5f90071e7989?auto=format&fit=crop&w=800&q=80',
+        desc: '冬天的北海道就是童话世界！在小樽运河边听着八音盒音乐，尝到了超级新鲜的海鲜丼和浓郁的牛奶冰淇淋。'
+      },
+      {
+        id: 'okinawa',
+        regionGroup: 'kyushu',
+        regionName: '冲绳县',
+        title: '古宇利岛果冻海',
+        date: '2024-06-20',
+        image: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=800&q=80',
+        desc: '夏日的冲绳拥有极其干净透明的玻璃海。跨过古宇利大桥，吹着海风吃着紫薯冰淇淋，尽情享受南国离岛的惬意。'
+      }
+    ];
+
+    function renderGallery(filter = 'all') {
+      const grid = document.getElementById('galleryGrid');
+      grid.innerHTML = '';
+      const filtered = filter === 'all' 
+        ? travelMemories 
+        : travelMemories.filter(m => m.regionGroup === filter || m.id === filter);
+
+      filtered.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'photo-card';
+        card.onclick = () => openModal(item);
+        card.innerHTML = `
+          <div class="card-img-wrapper">
+            <span class="badge-tag">${item.regionName}</span>
+            <img src="${item.image}" alt="${item.title}">
+          </div>
+          <div class="card-content">
+            <h3 class="card-title">${item.title}</h3>
+            <p class="card-date">📅 ${item.date}</p>
+            <p class="card-desc">${item.desc}</p>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    const tooltip = document.getElementById('tooltip');
+    
+    document.querySelectorAll('.map-region').forEach(region => {
+      region.addEventListener('mousemove', (e) => {
+        const title = region.getAttribute('title');
+        tooltip.style.display = 'block';
+        tooltip.innerText = title;
+        tooltip.style.left = (e.pageX - region.getBoundingClientRect().left + 20) + 'px';
+        tooltip.style.top = (e.pageY - region.getBoundingClientRect().top - 40) + 'px';
+      });
+
+      region.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+
+      region.addEventListener('click', () => {
+        const regionId = region.getAttribute('data-region');
+        const data = travelMemories.find(m => m.id === regionId || m.regionGroup === regionId);
+        if (data) { openModal(data); } 
+        else { alert(`📍 ${region.getAttribute('title')} 还没有添加打卡照片，期待未来的旅行！`); }
+      });
+    });
+
+    function openModal(data) {
+      document.getElementById('modalImg').src = data.image;
+      document.getElementById('modalBadge').innerText = data.regionName;
+      document.getElementById('modalDate').innerText = data.date;
+      document.getElementById('modalTitle').innerText = data.title;
+      document.getElementById('modalDesc').innerText = data.desc;
+      document.getElementById('photoModal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('photoModal').classList.remove('active');
+    }
+
+    document.getElementById('photoModal').addEventListener('click', (e) => {
+      if (e.target === document.getElementById('photoModal')) closeModal();
+    });
+
+    function switchView(viewName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.view-panel').forEach(panel => panel.classList.remove('active'));
+
+      if (viewName === 'map') {
+        document.querySelectorAll('.tab-btn')[0].classList.add('active');
+        document.getElementById('mapView').classList.add('active');
+      } else {
+        document.querySelectorAll('.tab-btn')[1].classList.add('active');
+        document.getElementById('galleryView').classList.add('active');
+      }
+    }
+
+    function filterRegion(regionKey) {
+      document.querySelectorAll('.filter-chip').forEach(chip => chip.classList.remove('active'));
+      event.target.classList.add('active');
+      renderGallery(regionKey);
+    }
+
+    window.onload = () => { renderGallery(); };
+  </script>
+</body>
+</html>
